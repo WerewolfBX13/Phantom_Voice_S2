@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, FolderOpen } from 'lucide-react';
 import type { GeneratedTake } from '@/lib/types';
 import AudioTakeCard from './AudioTakeCard';
 
@@ -20,6 +20,30 @@ export default function OutputsView({
 }: OutputsViewProps) {
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState<'all' | 'standard' | 'clone'>('all');
+  const [folderFeedback, setFolderFeedback] = useState<string | null>(null);
+  const [isOpeningFolder, setIsOpeningFolder] = useState(false);
+
+  const handleOpenDataFolder = async () => {
+    if (isOpeningFolder) return;
+    setIsOpeningFolder(true);
+    setFolderFeedback(null);
+    try {
+      const res = await fetch('/api/data-folder/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: 'data' }),
+      });
+      const data = (await res.json()) as {
+        opened?: boolean;
+        message?: string;
+      };
+      setFolderFeedback(data.message || 'Data folder located at data/');
+    } catch {
+      setFolderFeedback('Could not reach local API to open data/ folder.');
+    } finally {
+      setIsOpeningFolder(false);
+    }
+  };
 
   const filtered = outputs.filter((take) => {
     if (modeFilter !== 'all' && take.mode !== modeFilter) return false;
@@ -46,42 +70,58 @@ export default function OutputsView({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#A8A39B]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Filter generated takes"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search prompt or filename..."
-              className="w-60 border-2 border-[#2D2D39] bg-[#15151B] py-2 pr-3 pl-9 text-xs text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
-            />
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#A8A39B]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Filter generated takes"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search prompt or filename..."
+                className="w-60 border-2 border-[#2D2D39] bg-[#15151B] py-2 pr-3 pl-9 text-xs text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={isOpeningFolder}
+              onClick={() => void handleOpenDataFolder()}
+              className="inline-flex items-center gap-1.5 border-2 border-[#2D2D39] bg-[#15151B] px-3.5 py-2 text-xs font-bold text-[#F7F4EB] hover:border-[#FACC15] hover:text-[#FACC15] whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open Data Folder</span>
+            </button>
+
+            <div
+              role="group"
+              aria-label="Filter by synthesis mode"
+              className="inline-flex border-2 border-[#2D2D39] bg-[#15151B] p-0.5"
+            >
+              {(['all', 'standard', 'clone'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setModeFilter(m)}
+                  className={`px-3 py-1.5 text-xs font-bold uppercase transition-colors ${
+                    modeFilter === m
+                      ? 'bg-[#E6192E] text-[#F7F4EB]'
+                      : 'text-[#A8A39B] hover:text-[#F7F4EB]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter by synthesis mode"
-            className="inline-flex border-2 border-[#2D2D39] bg-[#15151B] p-0.5"
-          >
-            {(['all', 'standard', 'clone'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setModeFilter(m)}
-                className={`px-3 py-1.5 text-xs font-bold uppercase transition-colors ${
-                  modeFilter === m
-                    ? 'bg-[#E6192E] text-[#F7F4EB]'
-                    : 'text-[#A8A39B] hover:text-[#F7F4EB]'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          {folderFeedback && (
+            <p className="font-mono text-xs text-[#A8A39B]">{folderFeedback}</p>
+          )}
         </div>
       </div>
 

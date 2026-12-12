@@ -14,9 +14,9 @@ export const DEFAULT_PREFERENCES: StudioPreferences = {
   modelDir: './models',
   host: '127.0.0.1',
   port: 8080,
-  temperature: 0.7,
+  temperature: 0.85,
   topP: 0.8,
-  repetitionPenalty: 1.1,
+  repetitionPenalty: 1.0,
   speakerIndex: 0,
   draftText:
     'Welcome to Phantom Voice S2. Local Fish Speech S2 synthesis is configured and ready.',

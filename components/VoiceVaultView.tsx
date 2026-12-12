@@ -23,6 +23,7 @@ import {
   type FasterWhisperModel,
   type TranscriptionEngine,
 } from '@/lib/transcribe-config';
+import { classifyUploadedVoiceFiles } from '@/lib/emotion-presets';
 import PersonaSelect from './PersonaSelect';
 
 interface VoiceVaultViewProps {
@@ -42,6 +43,7 @@ export default function VoiceVaultView({
   const [transcript, setTranscript] = useState('');
   const [speakerIndex, setSpeakerIndex] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [loadedTxtName, setLoadedTxtName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -332,6 +334,7 @@ export default function VoiceVaultView({
       setTranscript('');
       setSpeakerIndex(0);
       setSelectedFile(null);
+      setLoadedTxtName(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -387,7 +390,7 @@ export default function VoiceVaultView({
 
           <div>
             <label htmlFor="voice-file" className="block text-sm font-bold text-[#F7F4EB] mb-1.5">
-              Audio File
+              Audio File &amp; Optional .TXT Transcript
             </label>
             <div className="flex flex-wrap items-center gap-3">
               <label
@@ -395,18 +398,36 @@ export default function VoiceVaultView({
                 className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#2D2D39] bg-[#0B0B0E] px-4 py-2 text-xs font-bold text-[#F7F4EB] hover:border-[#F7F4EB]"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Choose Audio File</span>
+                <span>Upload Audio / .TXT</span>
               </label>
               <input
                 ref={fileInputRef}
                 id="voice-file"
                 type="file"
-                accept=".wav,.mp3,.ogg,.flac,audio/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] ?? null;
-                  setSelectedFile(f);
-                  if (f && !name.trim()) {
-                    setName(f.name.replace(/\.[^.]+$/, ''));
+                multiple
+                accept=".wav,.mp3,.ogg,.flac,.txt,audio/*,text/plain"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  if (files.length === 0) return;
+                  const { audioIndex, textIndex } = classifyUploadedVoiceFiles(files);
+
+                  if (audioIndex !== -1) {
+                    const audioFile = files[audioIndex];
+                    setSelectedFile(audioFile);
+                    if (!name.trim()) {
+                      setName(audioFile.name.replace(/\.[^.]+$/, ''));
+                    }
+                  }
+
+                  if (textIndex !== -1) {
+                    const txtFile = files[textIndex];
+                    const rawText = await txtFile.text();
+                    const trimmedText = rawText.trim().slice(0, 2000);
+                    setTranscript(trimmedText);
+                    setLoadedTxtName(txtFile.name);
+                    if (!name.trim() && audioIndex === -1) {
+                      setName(txtFile.name.replace(/\.[^.]+$/, ''));
+                    }
                   }
                 }}
                 className="sr-only"
@@ -434,7 +455,12 @@ export default function VoiceVaultView({
             </div>
             {selectedFile && (
               <p className="mt-2 font-mono text-xs text-[#4ADE80]">
-                Selected: {selectedFile.name} ({formatBytes(selectedFile.size)})
+                Audio: {selectedFile.name} ({formatBytes(selectedFile.size)})
+              </p>
+            )}
+            {loadedTxtName && (
+              <p className="mt-1 font-mono text-xs text-[#FACC15]">
+                Transcript loaded: {loadedTxtName}
               </p>
             )}
           </div>

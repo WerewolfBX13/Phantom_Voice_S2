@@ -11,14 +11,21 @@ import {
   Mic,
   Volume2,
   ArrowRight,
+  ChevronDown,
 } from 'lucide-react';
 import { QUANT_CATALOG, buildCliCommand } from '@/lib/s2-config';
+import {
+  VOICE_ADJUST_PRESETS,
+  matchVoiceAdjustPreset,
+  type VoiceAdjustPreset,
+} from '@/lib/emotion-presets';
 import type {
   GeneratedTake,
   StudioPreferences,
   VoiceReference,
 } from '@/lib/types';
 import AudioTakeCard from './AudioTakeCard';
+import EmotionPresetsInventory from './EmotionPresetsInventory';
 import PersonaSelect from './PersonaSelect';
 import PersonaSlider from './PersonaSlider';
 
@@ -56,10 +63,17 @@ export default function SynthesisStudio({
   onReuseTake,
 }: SynthesisStudioProps) {
   const [showSampling, setShowSampling] = useState(false);
+  const [showEmotionPresets, setShowEmotionPresets] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedCli, setCopiedCli] = useState(false);
   const [sampleIdx, setSampleIdx] = useState(0);
+
+  const activeVoicePreset = matchVoiceAdjustPreset(
+    prefs.temperature,
+    prefs.topP,
+    prefs.repetitionPenalty
+  );
 
   const selectedVoice =
     voices.find((v) => v.id === prefs.selectedVoiceId) ?? voices[0] ?? null;
@@ -230,15 +244,41 @@ export default function SynthesisStudio({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleFillSample}
-                className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[#FACC15] hover:underline whitespace-nowrap shrink-0 sm:self-auto"
-              >
-              
-                <span>Insert Random Text</span>
-              </button>
+              <div className="flex flex-col items-start gap-1.5 sm:items-end shrink-0">
+                <button
+                  type="button"
+                  onClick={handleFillSample}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FACC15] hover:underline whitespace-nowrap"
+                >
+                  <span>Insert Random Text</span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showEmotionPresets}
+                  onClick={() => setShowEmotionPresets((prev) => !prev)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#F7F4EB] hover:text-[#FACC15] whitespace-nowrap"
+                >
+                  <span>Preset Emotions</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      showEmotionPresets ? 'rotate-180 text-[#FACC15]' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
             </div>
+
+            {showEmotionPresets && (
+              <EmotionPresetsInventory
+                onSelectSample={(sampleText) => onUpdatePrefs({ draftText: sampleText })}
+                onInsertTagOnly={(tag) => {
+                  const base = prefs.draftText.trimEnd();
+                  const next = base ? `${base} ${tag} ` : `${tag} `;
+                  onUpdatePrefs({ draftText: next.slice(0, 4000) });
+                }}
+              />
+            )}
 
             {/* Target Text Prompt */}
             <div className="mt-5">
@@ -413,34 +453,66 @@ export default function SynthesisStudio({
               </button>
 
               {showSampling && (
-                <div className="mt-3 grid grid-cols-1 gap-4 border border-[#2D2D39] bg-[#0B0B0E] p-4 sm:grid-cols-3">
-                  <PersonaSlider
-                    id="param-temp"
-                    label="Temperature"
-                    min={0.1}
-                    max={1.5}
-                    step={0.05}
-                    value={prefs.temperature}
-                    onChange={(next) => onUpdatePrefs({ temperature: next })}
-                  />
-                  <PersonaSlider
-                    id="param-top-p"
-                    label="Top-P"
-                    min={0.1}
-                    max={1.0}
-                    step={0.05}
-                    value={prefs.topP}
-                    onChange={(next) => onUpdatePrefs({ topP: next })}
-                  />
-                  <PersonaSlider
-                    id="param-rep-pen"
-                    label="Repetition Penalty"
-                    min={1.0}
-                    max={1.6}
-                    step={0.05}
-                    value={prefs.repetitionPenalty}
-                    onChange={(next) => onUpdatePrefs({ repetitionPenalty: next })}
-                  />
+                <div className="mt-3 space-y-4 border border-[#2D2D39] bg-[#0B0B0E] p-4">
+                  <div className="sm:max-w-xs">
+                    <span
+                      id="voice-adjust-presets-label"
+                      className="block text-xs font-semibold text-[#A8A39B] mb-1.5"
+                    >
+                      Voice Adjust Presets
+                    </span>
+                    <PersonaSelect
+                      id="voice-adjust-presets-select"
+                      labelId="voice-adjust-presets-label"
+                      value={activeVoicePreset}
+                      placeholderLabel="Custom"
+                      onChange={(presetId) => {
+                        const preset = VOICE_ADJUST_PRESETS.find(
+                          (p) => p.id === (presetId as VoiceAdjustPreset['id'])
+                        );
+                        if (!preset) return;
+                        onUpdatePrefs({
+                          temperature: preset.temperature,
+                          topP: preset.topP,
+                          repetitionPenalty: preset.repetitionPenalty,
+                        });
+                      }}
+                      options={VOICE_ADJUST_PRESETS.map((p) => ({
+                        value: p.id,
+                        label: p.label,
+                      }))}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <PersonaSlider
+                      id="param-temp"
+                      label="Temperature"
+                      min={0.1}
+                      max={1.5}
+                      step={0.05}
+                      value={prefs.temperature}
+                      onChange={(next) => onUpdatePrefs({ temperature: next })}
+                    />
+                    <PersonaSlider
+                      id="param-top-p"
+                      label="Top-P"
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={prefs.topP}
+                      onChange={(next) => onUpdatePrefs({ topP: next })}
+                    />
+                    <PersonaSlider
+                      id="param-rep-pen"
+                      label="Repetition Penalty"
+                      min={1.0}
+                      max={1.6}
+                      step={0.05}
+                      value={prefs.repetitionPenalty}
+                      onChange={(next) => onUpdatePrefs({ repetitionPenalty: next })}
+                    />
+                  </div>
                 </div>
               )}
             </div>

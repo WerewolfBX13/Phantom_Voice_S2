@@ -14,6 +14,7 @@ interface PersonaSelectProps {
   labelId?: string;
   ariaLabel?: string;
   value: string;
+  placeholderLabel?: string;
   options: readonly PersonaSelectOption[];
   onChange: (value: string) => void;
   mono?: boolean;
@@ -24,6 +25,7 @@ export default function PersonaSelect({
   labelId,
   ariaLabel,
   value,
+  placeholderLabel,
   options,
   onChange,
   mono = false,
@@ -31,7 +33,9 @@ export default function PersonaSelect({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const selected = options.find((opt) => opt.value === value) ?? options[0];
+  const matched = options.find((opt) => opt.value === value);
+  const displayLabel = matched?.label ?? placeholderLabel ?? options[0]?.label ?? '';
+  const displayMeta = matched?.meta;
 
   useEffect(() => {
     if (!open) return;
@@ -92,11 +96,11 @@ export default function PersonaSelect({
           <span
             className={`truncate font-semibold ${mono ? 'font-mono text-xs sm:text-sm' : ''}`}
           >
-            {selected?.label ?? ''}
+            {displayLabel}
           </span>
-          {selected?.meta && (
+          {displayMeta && (
             <span className="shrink-0 font-mono text-xs tabular-nums text-[#FACC15]">
-              {selected.meta}
+              {displayMeta}
             </span>
           )}
         </span>
@@ -125,7 +129,7 @@ export default function PersonaSelect({
           className="absolute right-0 left-0 z-40 mt-1.5 max-h-64 overflow-y-auto border-2 border-[#F7F4EB] bg-[#15151B] p-1 shadow-[6px_6px_0px_#E6192E]"
         >
           {options.map((opt) => {
-            const isSelected = opt.value === selected?.value;
+            const isSelected = opt.value === matched?.value;
             return (
               <button
                 key={opt.value}
