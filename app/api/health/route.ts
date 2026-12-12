@@ -53,13 +53,37 @@ export async function POST(req: NextRequest) {
       cache: 'no-store',
     });
 
-    // Some s2.cpp builds expose /v1/models or / instead of /health
+    // Some s2.cpp builds do not implement /health or / and return 404 on GET,
+    // while still serving synthesis cleanly at POST /generate.
     if (res.status === 404 && rawHealth === '/health') {
       res = await fetch(validation.normalizedUrl, {
         method: 'GET',
         signal: controller.signal,
         cache: 'no-store',
       });
+    }
+
+    let note: string | undefined;
+    if (res.status === 404) {
+      const generateUrl = joinServerEndpoint(validation.normalizedUrl, '/generate');
+      const probeForm = new FormData();
+      const genProbe = await fetch(generateUrl, {
+        method: 'POST',
+        body: probeForm,
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (genProbe.status !== 404) {
+        const latencyMs = Date.now() - started;
+        note = `s2.cpp /generate endpoint is live (HTTP ${genProbe.status}; /health returned 404 on this server build).`;
+        return NextResponse.json({
+          reachable: true,
+          statusCode: genProbe.status,
+          latencyMs,
+          serverUrl: validation.normalizedUrl,
+          note,
+        });
+      }
     }
 
     const latencyMs = Date.now() - started;

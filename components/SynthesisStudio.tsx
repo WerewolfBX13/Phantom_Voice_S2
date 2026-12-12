@@ -11,23 +11,22 @@ import {
   Mic,
   Volume2,
   ArrowRight,
-  Sparkles,
 } from 'lucide-react';
 import { QUANT_CATALOG, buildCliCommand } from '@/lib/s2-config';
 import type {
-  ConnectionStatus,
   GeneratedTake,
   StudioPreferences,
   VoiceReference,
 } from '@/lib/types';
 import AudioTakeCard from './AudioTakeCard';
+import PersonaSelect from './PersonaSelect';
+import PersonaSlider from './PersonaSlider';
 
 interface SynthesisStudioProps {
   prefs: StudioPreferences;
   onUpdatePrefs: (patch: Partial<StudioPreferences>) => void;
   voices: VoiceReference[];
   outputs: GeneratedTake[];
-  connectionStatus: ConnectionStatus;
   onOpenServerModal: () => void;
   onNavigateToVoices: () => void;
   onNavigateToSetup: () => void;
@@ -48,7 +47,6 @@ export default function SynthesisStudio({
   onUpdatePrefs,
   voices,
   outputs,
-  connectionStatus,
   onOpenServerModal,
   onNavigateToVoices,
   onNavigateToSetup,
@@ -166,10 +164,6 @@ export default function SynthesisStudio({
             <h1 className="font-[family-name:var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-[#F7F4EB] uppercase [text-wrap:balance]">
               Speech Synthesis &amp; Zero-Shot Voice Studio
             </h1>
-            <p className="mt-2 text-sm sm:text-base text-[#A8A39B] leading-relaxed max-w-xl">
-              Drive your local <span className="font-mono text-[#F7F4EB]">s2.cpp</span> HTTP server
-              without typing long terminal commands, or copy the synchronized CLI flags anytime.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -296,39 +290,39 @@ export default function SynthesisStudio({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="active-quant-select"
+                  <span
+                    id="active-quant-label"
                     className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
                   >
                     Active GGUF Quant
-                  </label>
-                  <select
+                  </span>
+                  <PersonaSelect
                     id="active-quant-select"
+                    labelId="active-quant-label"
+                    mono
                     value={prefs.selectedQuant}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdatePrefs({
-                        selectedQuant: e.target.value as StudioPreferences['selectedQuant'],
+                        selectedQuant: val as StudioPreferences['selectedQuant'],
                       })
                     }
-                    className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] px-3.5 py-2.5 font-mono text-sm text-[#F7F4EB] focus:border-[#FACC15] focus:outline-none"
-                  >
-                    {QUANT_CATALOG.map((q) => (
-                      <option key={q.id} value={q.id}>
-                        {q.filename} ({q.sizeLabel})
-                      </option>
-                    ))}
-                  </select>
+                    options={QUANT_CATALOG.map((q) => ({
+                      value: q.id,
+                      label: q.filename,
+                      meta: q.sizeLabel,
+                    }))}
+                  />
                 </div>
               </div>
             ) : (
               <div className="mt-5 space-y-3 border border-[#2D2D39] bg-[#0B0B0E] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="voice-clone-select"
+                  <span
+                    id="voice-inventory-label"
                     className="text-sm font-bold text-[#F7F4EB]"
                   >
-                    Reference Clip
-                  </label>
+                    Reference Audio
+                  </span>
                   <button
                     type="button"
                     onClick={onNavigateToVoices}
@@ -352,18 +346,41 @@ export default function SynthesisStudio({
                   </div>
                 ) : (
                   <>
-                    <select
-                      id="voice-clone-select"
-                      value={selectedVoice?.id || ''}
-                      onChange={(e) => onUpdatePrefs({ selectedVoiceId: e.target.value })}
-                      className="w-full border-2 border-[#2D2D39] bg-[#15151B] px-3.5 py-2.5 text-sm font-medium text-[#F7F4EB] focus:border-[#FACC15] focus:outline-none"
+                    <div
+                      role="radiogroup"
+                      aria-labelledby="voice-inventory-label"
+                      className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
                     >
-                      {voices.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.filename})
-                        </option>
-                      ))}
-                    </select>
+                      {voices.map((v, idx) => {
+                        const isActive = selectedVoice?.id === v.id;
+                        const slotTag = String(idx + 1).padStart(2, '0');
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActive}
+                            onClick={() => onUpdatePrefs({ selectedVoiceId: v.id })}
+                            className={`group relative flex flex-col justify-between gap-1.5 border-2 p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#FACC15] ${
+                              isActive
+                                ? 'border-[#F7F4EB] bg-[#E6192E] text-[#F7F4EB] shadow-[3px_3px_0px_#FACC15]'
+                                : 'border-[#2D2D39] bg-[#15151B] text-[#E5E0D5] hover:border-[#FACC15]'
+                            }`}
+                          >
+                            <span
+                              className={`font-mono text-[10px] font-bold tracking-wider uppercase tabular-nums ${
+                                isActive ? 'text-[#FACC15]' : 'text-[#8B867E] group-hover:text-[#FACC15]'
+                              }`}
+                            >
+                              Slot {slotTag}
+                            </span>
+                            <span className="truncate text-xs sm:text-sm font-bold leading-snug">
+                              {v.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                     {selectedVoice && (
                       <div className="space-y-2 pt-1">
                         <p className="text-xs text-[#A8A39B]">
@@ -397,68 +414,33 @@ export default function SynthesisStudio({
 
               {showSampling && (
                 <div className="mt-3 grid grid-cols-1 gap-4 border border-[#2D2D39] bg-[#0B0B0E] p-4 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="param-temp"
-                      className="block text-xs font-semibold text-[#A8A39B] mb-1"
-                    >
-                      Temperature ({prefs.temperature.toFixed(2)})
-                    </label>
-                    <input
-                      id="param-temp"
-                      type="range"
-                      min={0.1}
-                      max={1.5}
-                      step={0.05}
-                      value={prefs.temperature}
-                      onChange={(e) =>
-                        onUpdatePrefs({ temperature: Number.parseFloat(e.target.value) })
-                      }
-                      className="w-full accent-[#E6192E]"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="param-top-p"
-                      className="block text-xs font-semibold text-[#A8A39B] mb-1"
-                    >
-                      Top-P ({prefs.topP.toFixed(2)})
-                    </label>
-                    <input
-                      id="param-top-p"
-                      type="range"
-                      min={0.1}
-                      max={1.0}
-                      step={0.05}
-                      value={prefs.topP}
-                      onChange={(e) =>
-                        onUpdatePrefs({ topP: Number.parseFloat(e.target.value) })
-                      }
-                      className="w-full accent-[#E6192E]"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="param-rep-pen"
-                      className="block text-xs font-semibold text-[#A8A39B] mb-1"
-                    >
-                      Repetition Penalty ({prefs.repetitionPenalty.toFixed(2)})
-                    </label>
-                    <input
-                      id="param-rep-pen"
-                      type="range"
-                      min={1.0}
-                      max={1.6}
-                      step={0.05}
-                      value={prefs.repetitionPenalty}
-                      onChange={(e) =>
-                        onUpdatePrefs({
-                          repetitionPenalty: Number.parseFloat(e.target.value),
-                        })
-                      }
-                      className="w-full accent-[#E6192E]"
-                    />
-                  </div>
+                  <PersonaSlider
+                    id="param-temp"
+                    label="Temperature"
+                    min={0.1}
+                    max={1.5}
+                    step={0.05}
+                    value={prefs.temperature}
+                    onChange={(next) => onUpdatePrefs({ temperature: next })}
+                  />
+                  <PersonaSlider
+                    id="param-top-p"
+                    label="Top-P"
+                    min={0.1}
+                    max={1.0}
+                    step={0.05}
+                    value={prefs.topP}
+                    onChange={(next) => onUpdatePrefs({ topP: next })}
+                  />
+                  <PersonaSlider
+                    id="param-rep-pen"
+                    label="Repetition Penalty"
+                    min={1.0}
+                    max={1.6}
+                    step={0.05}
+                    value={prefs.repetitionPenalty}
+                    onChange={(next) => onUpdatePrefs({ repetitionPenalty: next })}
+                  />
                 </div>
               )}
             </div>
@@ -493,18 +475,7 @@ export default function SynthesisStudio({
             )}
 
             {/* Primary CTA Row */}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#2D2D39] pt-5">
-              <div className="text-xs text-[#A8A39B] font-mono">
-                Target:{' '}
-                <span className="text-[#F7F4EB]">
-                  {prefs.serverUrl}
-                  {prefs.ttsEndpoint}
-                </span>
-                {connectionStatus === 'offline' && (
-                  <span className="ml-2 text-[#F87171]">(Server offline)</span>
-                )}
-              </div>
-
+            <div className="mt-6 flex justify-end border-t border-[#2D2D39] pt-5">
               <button
                 type="submit"
                 disabled={isGenerating}

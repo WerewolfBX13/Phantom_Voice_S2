@@ -1,9 +1,29 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Upload, Mic, Square, Trash2, ArrowRight, AlertTriangle, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Upload,
+  Mic,
+  Square,
+  Trash2,
+  ArrowRight,
+  AlertTriangle,
+  Loader2,
+  AudioLines,
+} from 'lucide-react';
 import type { VoiceReference } from '@/lib/types';
-import { encodeMonoWav, formatBytes, formatDateTime } from '@/lib/wav-utils';
+import { encodeMonoWav, formatBytes } from '@/lib/wav-utils';
+import {
+  FASTER_WHISPER_DEVICES,
+  FASTER_WHISPER_MODELS,
+  TRANSCRIPTION_ENGINES,
+  formatWhisperProgress,
+  resampleMonoPcm,
+  type FasterWhisperDevice,
+  type FasterWhisperModel,
+  type TranscriptionEngine,
+} from '@/lib/transcribe-config';
+import PersonaSelect from './PersonaSelect';
 
 interface VoiceVaultViewProps {
   voices: VoiceReference[];
@@ -27,6 +47,17 @@ export default function VoiceVaultView({
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
+
+  const [transcribeEngine, setTranscribeEngine] =
+    useState<TranscriptionEngine>('onnx-whisper-base');
+  const [fwModel, setFwModel] = useState<FasterWhisperModel>('base');
+  const [fwDevice, setFwDevice] = useState<FasterWhisperDevice>('auto');
+  const [fwServerUrl, setFwServerUrl] = useState('');
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcribeStatus, setTranscribeStatus] = useState<string | null>(null);
+  const [transcribeError, setTranscribeError] = useState<string | null>(null);
+
+  const workerRef = useRef<Worker | null>(null);
   const recorderRef = useRef<{
     stream: MediaStream;
     ctx: AudioContext;
@@ -35,6 +66,13 @@ export default function VoiceVaultView({
     timer: number;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
+  }, []);
 
   const startRecording = async () => {
     setErrorMsg(null);
@@ -98,6 +136,159 @@ export default function VoiceVaultView({
     }
     recorderRef.current = null;
     setIsRecording(false);
+  };
+
+  const transcribeWithOnnxWhisper = async (file: File) => {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) {
+      setTranscribeError('Web Audio decoding is unavailable in this browser.');
+      setIsTranscribing(false);
+      return;
+    }
+
+    setTranscribeStatus('Decoding audio buffer to 16 kHz mono...');
+    const ctx = new AudioCtx();
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrayBuffer);
+      const numChannels = decoded.numberOfChannels;
+      const len = decoded.length;
+      const mono = new Float32Array(len);
+
+      if (numChannels <= 1) {
+        mono.set(decoded.getChannelData(0));
+      } else {
+        for (let ch = 0; ch < numChannels; ch++) {
+          const chData = decoded.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            mono[i] += chData[i] / numChannels;
+          }
+        }
+      }
+
+      const pcm16k = resampleMonoPcm(mono, decoded.sampleRate, 16000);
+
+      if (!workerRef.current) {
+        workerRef.current = new Worker(
+          new URL('../lib/whisper.worker.ts', import.meta.url),
+          { type: 'module' }
+        );
+      }
+
+      const worker = workerRef.current;
+      await new Promise<void>((resolve) => {
+        worker.onmessage = (
+          ev: MessageEvent<{
+            status: string;
+            message?: string;
+            text?: string;
+            device?: string;
+            info?: { status?: string; file?: string; progress?: number };
+          }>
+        ) => {
+          const msg = ev.data;
+          if (msg.status === 'loading' || msg.status === 'transcribing') {
+            setTranscribeStatus(msg.message || 'Running onnx-community/whisper-base...');
+          } else if (msg.status === 'progress' && msg.info) {
+            setTranscribeStatus(formatWhisperProgress(msg.info));
+          } else if (msg.status === 'complete') {
+            const cleaned = (msg.text || '').trim();
+            if (cleaned) {
+              setTranscript(cleaned);
+              setTranscribeStatus(
+                `Transcribed with onnx-community/whisper-base (${(msg.device || 'wasm').toUpperCase()}).`
+              );
+            } else {
+              setTranscribeStatus('No spoken words were detected in this clip.');
+            }
+            resolve();
+          } else if (msg.status === 'error') {
+            setTranscribeError(msg.message || 'ONNX Whisper Base transcription failed.');
+            setTranscribeStatus(null);
+            resolve();
+          }
+        };
+
+        worker.onerror = () => {
+          setTranscribeError('Failed to start browser Whisper ONNX worker.');
+          setTranscribeStatus(null);
+          resolve();
+        };
+
+        worker.postMessage({ audio: pcm16k }, [pcm16k.buffer]);
+      });
+    } catch {
+      setTranscribeError('Could not decode this audio file in browser.');
+      setTranscribeStatus(null);
+    } finally {
+      void ctx.close();
+      setIsTranscribing(false);
+    }
+  };
+
+  const transcribeWithFasterWhisper = async (file: File) => {
+    setTranscribeStatus(
+      fwServerUrl.trim()
+        ? `Sending audio to faster-whisper server (${fwModel})...`
+        : `Running local faster-whisper (${fwModel})...`
+    );
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('model', fwModel);
+      formData.append('device', fwDevice);
+      if (fwServerUrl.trim()) {
+        formData.append('serverUrl', fwServerUrl.trim());
+      }
+
+      const res = await fetch('/api/transcribe', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = (await res.json()) as {
+        text?: string;
+        language?: string | null;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setTranscribeError(data.error || 'faster-whisper transcription failed.');
+        setTranscribeStatus(null);
+        return;
+      }
+
+      const cleaned = (data.text || '').trim();
+      if (cleaned) {
+        setTranscript(cleaned);
+        setTranscribeStatus(
+          `Transcribed via faster-whisper (${fwModel}${data.language ? ` · ${data.language}` : ''}).`
+        );
+      } else {
+        setTranscribeStatus('faster-whisper finished but detected no spoken text.');
+      }
+    } catch {
+      setTranscribeError('Network error reaching local /api/transcribe route.');
+      setTranscribeStatus(null);
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  const handleAutoTranscribe = async () => {
+    if (!selectedFile || isTranscribing) return;
+    setTranscribeError(null);
+    setTranscribeStatus(null);
+    setIsTranscribing(true);
+
+    if (transcribeEngine === 'onnx-whisper-base') {
+      await transcribeWithOnnxWhisper(selectedFile);
+    } else {
+      await transcribeWithFasterWhisper(selectedFile);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -248,24 +439,180 @@ export default function VoiceVaultView({
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="voice-transcript"
-              className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
-            >
-              Verbatim Transcript
-            </label>
-            <textarea
-              id="voice-transcript"
-              rows={3}
-              required
-              maxLength={2000}
-              value={transcript}
-              onChange={(e) => setTranscript(e.target.value)}
-              placeholder="Exact words spoken in the reference audio clip..."
-              className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] p-3 text-sm text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
-            />
-          </div>
+            {/* Speech-to-Text Auto Transcription */}
+            <div className="border border-[#2D2D39] bg-[#0B0B0E] p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold tracking-wider text-[#F7F4EB] uppercase">
+                  Auto-Transcribe Reference
+                </span>
+                <button
+                  type="button"
+                  disabled={!selectedFile || isTranscribing}
+                  onClick={() => void handleAutoTranscribe()}
+                  className="inline-flex items-center gap-1.5 border-2 border-[#FACC15] bg-[#15151B] px-3 py-1.5 text-xs font-bold text-[#FACC15] uppercase transition-colors hover:bg-[#FACC15] hover:text-[#0B0B0E] disabled:opacity-40 disabled:hover:bg-[#15151B] disabled:hover:text-[#FACC15]"
+                >
+                  {isTranscribing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Transcribing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Transcribe Audio</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="Transcription backend"
+                className="grid grid-cols-1 gap-2"
+              >
+                {TRANSCRIPTION_ENGINES.map((engine) => {
+                  const active = transcribeEngine === engine.id;
+                  return (
+                    <button
+                      key={engine.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setTranscribeEngine(engine.id);
+                        setTranscribeError(null);
+                      }}
+                      className={`border-2 p-2.5 text-left transition-colors ${
+                        active
+                          ? 'border-[#F7F4EB] bg-[#1E1E26] shadow-[3px_3px_0px_#E6192E]'
+                          : 'border-[#2D2D39] bg-[#15151B] hover:border-[#454556]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-xs font-bold text-[#F7F4EB]">
+                          {engine.label}
+                        </span>
+                        <span
+                          className={`shrink-0 text-[10px] font-bold uppercase ${
+                            active ? 'text-[#FACC15]' : 'text-[#8B867E]'
+                          }`}
+                        >
+                          {engine.badge}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-[#A8A39B]">
+                        {engine.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {transcribeEngine === 'faster-whisper' && (
+                <div className="space-y-2.5 border-t border-[#23232D] pt-2.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <span
+                        id="fw-model-label"
+                        className="block text-[11px] font-semibold text-[#A8A39B] mb-1"
+                      >
+                        Faster-Whisper Model
+                      </span>
+                      <PersonaSelect
+                        id="fw-model-select"
+                        labelId="fw-model-label"
+                        mono
+                        value={fwModel}
+                        onChange={(val) => setFwModel(val as FasterWhisperModel)}
+                        options={FASTER_WHISPER_MODELS.map((m) => ({
+                          value: m.id,
+                          label: m.label,
+                          meta: m.note,
+                        }))}
+                      />
+                    </div>
+                    <div>
+                      <span
+                        id="fw-device-label"
+                        className="block text-[11px] font-semibold text-[#A8A39B] mb-1"
+                      >
+                        Compute Device
+                      </span>
+                      <PersonaSelect
+                        id="fw-device-select"
+                        labelId="fw-device-label"
+                        value={fwDevice}
+                        onChange={(val) => setFwDevice(val as FasterWhisperDevice)}
+                        options={FASTER_WHISPER_DEVICES.map((d) => ({
+                          value: d.id,
+                          label: d.label,
+                        }))}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="fw-server-url"
+                      className="block text-[11px] font-semibold text-[#A8A39B] mb-1"
+                    >
+                      Optional Faster-Whisper Server URL (blank = local Python)
+                    </label>
+                    <input
+                      id="fw-server-url"
+                      type="url"
+                      value={fwServerUrl}
+                      onChange={(e) => setFwServerUrl(e.target.value)}
+                      placeholder="http://127.0.0.1:8000"
+                      className="w-full border-2 border-[#2D2D39] bg-[#15151B] px-3 py-2 font-mono text-xs text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {transcribeStatus && (
+                <p className="font-mono text-xs text-[#4ADE80]">{transcribeStatus}</p>
+              )}
+
+              {transcribeError && (
+                <div
+                  role="alert"
+                  className="border border-[#E6192E] bg-[#241015] p-2.5 text-xs text-[#F7F4EB] space-y-1.5"
+                >
+                  <p>{transcribeError}</p>
+                  {transcribeEngine === 'faster-whisper' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTranscribeEngine('onnx-whisper-base');
+                        setTranscribeError(null);
+                      }}
+                      className="font-bold text-[#FACC15] underline"
+                    >
+                      Switch to onnx-community/whisper-base (Browser ONNX)
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="voice-transcript"
+                className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
+              >
+                Verbatim Transcript
+              </label>
+              <textarea
+                id="voice-transcript"
+                rows={3}
+                required
+                maxLength={2000}
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
+                placeholder="Exact words spoken in the reference audio clip..."
+                className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] p-3 text-sm text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
+              />
+            </div>
 
           <div>
             <label
@@ -350,8 +697,6 @@ export default function VoiceVaultView({
                         <span>{formatBytes(voice.sizeBytes)}</span>
                         <span aria-hidden="true">·</span>
                         <span>-v {voice.speakerIndex}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatDateTime(voice.createdAt)}</span>
                       </div>
                     </div>
 

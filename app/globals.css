@@ -44,6 +44,66 @@ body {
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
 
+.persona-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  background: transparent;
+}
+
+.persona-range:focus {
+  outline: none;
+}
+
+.persona-range::-webkit-slider-runnable-track {
+  height: 12px;
+  background: transparent;
+  border-radius: 0;
+}
+
+.persona-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 22px;
+  margin-top: -5px;
+  background: #f7f4eb;
+  border: 2px solid #e6192e;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #0b0b0e;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.persona-range:hover::-webkit-slider-thumb,
+.persona-range:focus-visible::-webkit-slider-thumb {
+  background: #facc15;
+  border-color: #f7f4eb;
+}
+
+.persona-range::-moz-range-track {
+  height: 12px;
+  background: transparent;
+  border-radius: 0;
+}
+
+.persona-range::-moz-range-thumb {
+  width: 14px;
+  height: 22px;
+  background: #f7f4eb;
+  border: 2px solid #e6192e;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #0b0b0e;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.persona-range:hover::-moz-range-thumb,
+.persona-range:focus-visible::-moz-range-thumb {
+  background: #facc15;
+  border-color: #f7f4eb;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

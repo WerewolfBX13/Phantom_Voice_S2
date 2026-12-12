@@ -63,13 +63,14 @@ export default function StudioApp({ initialVoices, initialOutputs }: StudioAppPr
           reachable?: boolean;
           latencyMs?: number;
           statusCode?: number;
+          note?: string;
           error?: string;
         };
         if (data.reachable) {
           setConnectionStatus('connected');
           setLatencyMs(typeof data.latencyMs === 'number' ? data.latencyMs : null);
           setConnectionDetail(
-            `HTTP ${data.statusCode ?? 200} responded cleanly at ${url}.`
+            data.note || `HTTP ${data.statusCode ?? 200} responded cleanly at ${url}.`
           );
         } else {
           setConnectionStatus('offline');
@@ -180,7 +181,6 @@ export default function StudioApp({ initialVoices, initialOutputs }: StudioAppPr
               onUpdatePrefs={updatePrefs}
               voices={voices}
               outputs={outputs}
-              connectionStatus={connectionStatus}
               onOpenServerModal={() => setIsServerModalOpen(true)}
               onNavigateToVoices={() => setActiveTab('voices')}
               onNavigateToSetup={() => setActiveTab('setup')}

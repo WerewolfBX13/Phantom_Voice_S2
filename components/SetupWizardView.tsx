@@ -17,6 +17,7 @@ import {
   type VramTier,
 } from '@/lib/s2-config';
 import type { StudioPreferences } from '@/lib/types';
+import PersonaSelect from './PersonaSelect';
 
 interface SetupWizardViewProps {
   prefs: StudioPreferences;
@@ -185,28 +186,27 @@ export default function SetupWizardView({
 
           {/* VRAM Tier */}
           <div>
-            <label
-              htmlFor="vram-tier-select"
+            <span
+              id="vram-tier-label"
               className="block text-xs font-bold tracking-wider text-[#A8A39B] uppercase mb-2"
             >
               GPU VRAM / Memory Budget
-            </label>
-            <select
+            </span>
+            <PersonaSelect
               id="vram-tier-select"
+              labelId="vram-tier-label"
               value={prefs.vramTier}
-              onChange={(e) => {
-                const nextTier = e.target.value as VramTier;
+              onChange={(val) => {
+                const nextTier = val as VramTier;
                 const nextRec = recommendQuant(prefs.backend, nextTier);
                 onUpdatePrefs({ vramTier: nextTier, selectedQuant: nextRec.quant.id });
               }}
-              className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] px-3.5 py-2.5 text-sm font-medium text-[#F7F4EB] focus:border-[#FACC15] focus:outline-none"
-            >
-              {VRAM_TIERS.map((tier) => (
-                <option key={tier.id} value={tier.id}>
-                  {tier.label} — {tier.detail}
-                </option>
-              ))}
-            </select>
+              options={VRAM_TIERS.map((tier) => ({
+                value: tier.id,
+                label: tier.label,
+                meta: tier.detail,
+              }))}
+            />
 
             <div className="mt-3 border border-[#2D2D39] bg-[#0B0B0E] p-3.5">
               <div className="flex items-center justify-between gap-2">

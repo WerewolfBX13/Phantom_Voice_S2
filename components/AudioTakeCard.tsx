@@ -2,7 +2,7 @@
 
 import { Download, Trash2, RotateCcw } from 'lucide-react';
 import type { GeneratedTake } from '@/lib/types';
-import { formatBytes, formatDateTime } from '@/lib/wav-utils';
+import { formatBytes } from '@/lib/wav-utils';
 
 interface AudioTakeCardProps {
   take: GeneratedTake;
@@ -87,9 +87,8 @@ export default function AudioTakeCard({
         />
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[11px] font-mono tabular-nums text-[#8B867E]">
-        <span className="truncate max-w-[200px]">{take.filename}</span>
-        <span>{formatDateTime(take.createdAt)}</span>
+      <div className="mt-2 flex items-center text-[11px] font-mono text-[#8B867E]">
+        <span className="truncate max-w-[260px]">{take.filename}</span>
       </div>
     </article>
   );
