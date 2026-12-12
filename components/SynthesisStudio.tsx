@@ -107,7 +107,7 @@ export default function SynthesisStudio({
     }
 
     if (prefs.draftMode === 'clone' && !selectedVoice) {
-      setErrorMsg('Add and select a reference clip in Voice Vault before using Voice Clone mode.');
+      setErrorMsg('Add and select a reference audio in Voice Vault before using Voice Clone mode.');
       return;
     }
 
@@ -218,7 +218,7 @@ export default function SynthesisStudio({
                   }`}
                 >
                   <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Standard (-v)</span>
+                  <span>Text-To-Speech</span>
                 </button>
                 <button
                   type="button"
@@ -232,7 +232,7 @@ export default function SynthesisStudio({
                   }`}
                 >
                   <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Voice Clone (-pa)</span>
+                  <span>Voice Clone</span>
                 </button>
               </div>
 
@@ -241,8 +241,8 @@ export default function SynthesisStudio({
                 onClick={handleFillSample}
                 className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[#FACC15] hover:underline whitespace-nowrap shrink-0 sm:self-auto"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Insert Sample Line</span>
+              
+                <span>Insert Random Text</span>
               </button>
             </div>
 
@@ -253,7 +253,7 @@ export default function SynthesisStudio({
                   htmlFor="target-speech-text"
                   className="text-sm font-bold text-[#F7F4EB]"
                 >
-                  Target Speech Text (-text)
+                  Target Speech Text
                 </label>
                 <span className="font-mono text-xs tabular-nums text-[#A8A39B]">
                   {prefs.draftText.length} / 4000 chars
@@ -300,7 +300,7 @@ export default function SynthesisStudio({
                     htmlFor="active-quant-select"
                     className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
                   >
-                    Active GGUF Quant Tag
+                    Active GGUF Quant
                   </label>
                   <select
                     id="active-quant-select"
@@ -327,7 +327,7 @@ export default function SynthesisStudio({
                     htmlFor="voice-clone-select"
                     className="text-sm font-bold text-[#F7F4EB]"
                   >
-                    Reference Clip (-pa &amp; -pt)
+                    Reference Clip
                   </label>
                   <button
                     type="button"
@@ -533,7 +533,7 @@ export default function SynthesisStudio({
                   Equivalent CLI Command
                 </h2>
                 <p className="text-xs text-[#A8A39B]">
-                  Live-synced with your studio inputs if you prefer running the binary directly.
+                  Synchronized with input box in real time
                 </p>
               </div>
               <button

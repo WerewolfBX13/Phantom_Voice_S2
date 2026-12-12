@@ -96,10 +96,10 @@ export default function SetupWizardView({
             </span>
           </div>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[#F7F4EB] uppercase">
-            CUDA, Vulkan &amp; CPU Setup Generator
+            CUDA, Vulkan &amp; CPU Setup
           </h1>
           <p className="mt-1.5 text-sm text-[#A8A39B] max-w-2xl">
-            Configure your hardware backend and VRAM tier to generate exact CMake build commands,{' '}
+            CMake build commands,{' '}
             <span className="font-mono text-[#F7F4EB]">{HF_REPO_ID}</span> download instructions,
             and one-click <span className="font-mono text-[#F7F4EB]">--server</span> scripts.
           </p>
@@ -361,9 +361,6 @@ export default function SetupWizardView({
               .
             </p>
           </div>
-          <span className="text-xs text-[#A8A39B]">
-            License: Fish Audio Research License (non-commercial / research)
-          </span>
         </div>
 
         <div className="overflow-x-auto">

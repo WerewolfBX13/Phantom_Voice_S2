@@ -117,11 +117,11 @@ export const VRAM_TIERS: readonly {
   label: string;
   detail: string;
 }[] = [
-  { id: '8gb-plus', label: '8+ GB VRAM', detail: 'High headroom for q8_0 / f16' },
-  { id: '6-8gb', label: '6–8 GB VRAM', detail: 'Optimal for q6_k' },
-  { id: '4-6gb', label: '4–6 GB VRAM', detail: 'Optimal for q5_k_m' },
-  { id: '3-4gb', label: '3–4 GB VRAM', detail: 'Optimal for q4_k_m' },
-  { id: 'cpu-only', label: '< 3 GB / CPU', detail: 'q4_k_m or q3_k / q2_k' },
+  { id: '8gb-plus', label: '8+ GB VRAM', detail: 'Q8_0 / f16' },
+  { id: '6-8gb', label: '6–8 GB VRAM', detail: 'Q6_k' },
+  { id: '4-6gb', label: '4–6 GB VRAM', detail: 'Q5_k_m' },
+  { id: '3-4gb', label: '3–4 GB VRAM', detail: 'Q4_k_m' },
+  { id: 'cpu-only', label: '3 GB or less / CPU', detail: 'Q4_k_m or Q3_k / Q2_k' },
 ];
 
 export function getQuantById(id: QuantId): QuantSpec {

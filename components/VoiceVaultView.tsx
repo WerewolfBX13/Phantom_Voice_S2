@@ -113,7 +113,7 @@ export default function VoiceVaultView({
       return;
     }
     if (!transcript.trim()) {
-      setErrorMsg('Enter the exact verbatim transcript (-pt) spoken in the clip.');
+      setErrorMsg('Enter the exact verbatim transcript spoken in the clip.');
       return;
     }
 
@@ -156,14 +156,14 @@ export default function VoiceVaultView({
       <div className="border-b-2 border-[#2D2D39] pb-4">
         <div className="inline-block bg-[#E6192E] px-2.5 py-0.5 -skew-x-6 mb-2">
           <span className="inline-block skew-x-6 font-[family-name:var(--font-display)] text-xs font-bold tracking-wider text-[#F7F4EB] uppercase">
-            Zero-Shot Voice Cloning (-pa / -pt)
+            Zero-Shot Voice Cloning
           </span>
         </div>
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[#F7F4EB] uppercase">
           Local Voice Reference Vault
         </h1>
         <p className="mt-1.5 text-sm text-[#A8A39B] max-w-2xl">
-          Store clean 5–30 second reference recordings and verbatim transcripts directly in{' '}
+          Upload a clean 5–30 second reference audio and verbatim transcripts directly to{' '}
           <span className="font-mono text-[#F7F4EB]">data/voices/</span> on disk.
         </p>
       </div>
@@ -189,14 +189,14 @@ export default function VoiceVaultView({
               maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Studio Narrator Clean"
+              placeholder="e.g. Studio Narrator"
               className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] px-3.5 py-2.5 text-sm text-[#F7F4EB] placeholder:text-[#6E6A63] focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
           <div>
             <label htmlFor="voice-file" className="block text-sm font-bold text-[#F7F4EB] mb-1.5">
-              Audio File (-pa)
+              Audio File
             </label>
             <div className="flex flex-wrap items-center gap-3">
               <label
@@ -253,7 +253,7 @@ export default function VoiceVaultView({
               htmlFor="voice-transcript"
               className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
             >
-              Verbatim Transcript (-pt)
+              Verbatim Transcript
             </label>
             <textarea
               id="voice-transcript"
@@ -272,7 +272,7 @@ export default function VoiceVaultView({
               htmlFor="voice-speaker-idx"
               className="block text-sm font-bold text-[#F7F4EB] mb-1.5"
             >
-              Default Speaker Index (-v)
+              Default Speaker Index
             </label>
             <input
               id="voice-speaker-idx"
