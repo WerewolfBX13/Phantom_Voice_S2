@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+data/voices/*
+!data/voices/.gitkeep
+data/outputs/*
+!data/outputs/.gitkeep
+

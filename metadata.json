@@ -1,0 +1,6 @@
+{
+  "name": "Phantom Voice S2",
+  "description": "Persona-styled WebUI studio, CUDA/Vulkan/CPU setup configurator, and HTTP server bridge for Fish Speech S2 Pro GGUF (s2.cpp).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
