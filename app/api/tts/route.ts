@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import path from 'node:path';
 import { getVoiceById, readVoiceFile, saveOutputTake } from '@/lib/disk-store';
 import type { QuantId } from '@/lib/s2-config';
 import {
@@ -17,6 +18,57 @@ const VALID_QUANTS = new Set<QuantId>([
   'q3_k',
   'q2_k',
 ]);
+
+function mimeForExtension(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  switch (ext) {
+    case '.mp3':
+      return 'audio/mpeg';
+    case '.ogg':
+      return 'audio/ogg';
+    case '.flac':
+      return 'audio/flac';
+    case '.wav':
+    default:
+      return 'audio/wav';
+  }
+}
+
+function buildS2GenerateForm(params: {
+  text: string;
+  temperature: number;
+  topP: number;
+  repetitionPenalty: number;
+  mode: 'standard' | 'clone';
+  voiceBuffer?: Buffer;
+  voiceFilename?: string;
+  voiceTranscript?: string;
+}): FormData {
+  const form = new FormData();
+  form.append('text', params.text);
+  form.append(
+    'params',
+    JSON.stringify({
+      temperature: params.temperature,
+      top_p: params.topP,
+      repetition_penalty: params.repetitionPenalty,
+    })
+  );
+
+  if (
+    params.mode === 'clone' &&
+    params.voiceBuffer &&
+    params.voiceFilename
+  ) {
+    const blob = new Blob([new Uint8Array(params.voiceBuffer)], {
+      type: mimeForExtension(params.voiceFilename),
+    });
+    form.append('reference', blob, params.voiceFilename);
+    form.append('reference_text', params.voiceTranscript ?? '');
+  }
+
+  return form;
+}
 
 export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
@@ -64,7 +116,7 @@ export async function POST(req: NextRequest) {
   const ttsEndpoint =
     typeof body.ttsEndpoint === 'string' && body.ttsEndpoint.trim()
       ? body.ttsEndpoint.trim()
-      : '/v1/tts';
+      : '/generate';
   const speakerIndex =
     typeof body.speakerIndex === 'number' && Number.isFinite(body.speakerIndex)
       ? Math.max(0, Math.round(body.speakerIndex))
@@ -88,7 +140,8 @@ export async function POST(req: NextRequest) {
 
   let voiceName: string | undefined;
   let voiceId: string | undefined;
-  let referenceAudioBase64: string | undefined;
+  let voiceBuffer: Buffer | undefined;
+  let voiceFilename: string | undefined;
   let referenceTranscript: string | undefined;
 
   if (mode === 'clone') {
@@ -110,7 +163,8 @@ export async function POST(req: NextRequest) {
 
     try {
       const { buffer } = await readVoiceFile(voice.filename);
-      referenceAudioBase64 = buffer.toString('base64');
+      voiceBuffer = buffer;
+      voiceFilename = voice.filename;
       referenceTranscript = voice.transcript;
       voiceId = voice.id;
       voiceName = voice.name;
@@ -123,40 +177,89 @@ export async function POST(req: NextRequest) {
   }
 
   const endpointUrl = joinServerEndpoint(urlCheck.normalizedUrl, ttsEndpoint);
-  const s2Payload: Record<string, unknown> = {
-    text,
-    speaker_id: speakerIndex,
-    format: 'wav',
-    temperature,
-    top_p: topP,
-    repetition_penalty: repetitionPenalty,
-  };
-
-  if (mode === 'clone' && referenceAudioBase64) {
-    s2Payload.references = [
-      {
-        audio: referenceAudioBase64,
-        text: referenceTranscript ?? '',
-      },
-    ];
-    s2Payload.reference_audio = referenceAudioBase64;
-    s2Payload.reference_text = referenceTranscript ?? '';
-  }
+  const useMultipartGenerate =
+    ttsEndpoint === '/generate' || ttsEndpoint.endsWith('/generate');
 
   const started = Date.now();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const timeout = setTimeout(() => controller.abort(), 180_000);
 
   try {
-    const upstream = await fetch(endpointUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'audio/wav, application/json',
-      },
-      body: JSON.stringify(s2Payload),
-      signal: controller.signal,
-    });
+    let upstream: Response;
+
+    if (useMultipartGenerate) {
+      const form = buildS2GenerateForm({
+        text,
+        temperature,
+        topP,
+        repetitionPenalty,
+        mode,
+        voiceBuffer,
+        voiceFilename,
+        voiceTranscript: referenceTranscript,
+      });
+      upstream = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: {
+          Accept: 'audio/wav, application/json',
+        },
+        body: form,
+        signal: controller.signal,
+      });
+    } else {
+      const refBase64 = voiceBuffer ? voiceBuffer.toString('base64') : undefined;
+      const s2Payload: Record<string, unknown> = {
+        text,
+        speaker_id: speakerIndex,
+        format: 'wav',
+        temperature,
+        top_p: topP,
+        repetition_penalty: repetitionPenalty,
+      };
+      if (mode === 'clone' && refBase64) {
+        s2Payload.references = [
+          {
+            audio: refBase64,
+            text: referenceTranscript ?? '',
+          },
+        ];
+        s2Payload.reference_audio = refBase64;
+        s2Payload.reference_text = referenceTranscript ?? '';
+      }
+
+      upstream = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'audio/wav, application/json',
+        },
+        body: JSON.stringify(s2Payload),
+        signal: controller.signal,
+      });
+
+      // Fallback automatically to native s2.cpp /generate multipart endpoint if /v1/tts returned 404
+      if (upstream.status === 404) {
+        const generateUrl = joinServerEndpoint(urlCheck.normalizedUrl, '/generate');
+        const form = buildS2GenerateForm({
+          text,
+          temperature,
+          topP,
+          repetitionPenalty,
+          mode,
+          voiceBuffer,
+          voiceFilename,
+          voiceTranscript: referenceTranscript,
+        });
+        upstream = await fetch(generateUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'audio/wav, application/json',
+          },
+          body: form,
+          signal: controller.signal,
+        });
+      }
+    }
 
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => '');
@@ -217,7 +320,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: isTimeout
-          ? 's2.cpp synthesis timed out after 120 seconds.'
+          ? 's2.cpp synthesis timed out after 180 seconds.'
           : 'Failed to connect to s2.cpp HTTP server. Start s2.cpp in --server mode or copy the CLI command below.',
       },
       { status: 502 }

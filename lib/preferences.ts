@@ -5,7 +5,7 @@ const PREFS_EVENT = 'phantom-voice-prefs-changed';
 
 export const DEFAULT_PREFERENCES: StudioPreferences = {
   serverUrl: 'http://127.0.0.1:8080',
-  ttsEndpoint: '/v1/tts',
+  ttsEndpoint: '/generate',
   healthEndpoint: '/health',
   backend: 'cuda',
   vramTier: '6-8gb',
@@ -42,9 +42,14 @@ export function loadPreferences(): StudioPreferences {
       return cachedSnapshot;
     }
     const parsed = JSON.parse(raw) as Partial<StudioPreferences>;
+    const migratedEndpoint =
+      !parsed.ttsEndpoint || parsed.ttsEndpoint === '/v1/tts'
+        ? '/generate'
+        : parsed.ttsEndpoint;
     const next: StudioPreferences = {
       ...DEFAULT_PREFERENCES,
       ...parsed,
+      ttsEndpoint: migratedEndpoint,
       backend:
         parsed.backend === 'cuda' ||
         parsed.backend === 'vulkan' ||

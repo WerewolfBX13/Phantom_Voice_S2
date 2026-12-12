@@ -109,7 +109,7 @@ export default function ServerModal({
                 type="text"
                 value={ttsInput}
                 onChange={(e) => setTtsInput(e.target.value)}
-                placeholder="/v1/tts"
+                placeholder="/generate"
                 className="w-full border-2 border-[#2D2D39] bg-[#0B0B0E] px-3 py-2 font-mono text-sm text-[#F7F4EB] focus:border-[#FACC15] focus:outline-none"
               />
             </div>

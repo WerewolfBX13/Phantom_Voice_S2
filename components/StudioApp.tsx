@@ -93,7 +93,7 @@ export default function StudioApp({ initialVoices, initialOutputs }: StudioAppPr
     nextHealthEndpoint: string
   ) => {
     const cleanUrl = nextUrl.trim() || 'http://127.0.0.1:8080';
-    const cleanTts = nextTtsEndpoint.trim() || '/v1/tts';
+    const cleanTts = nextTtsEndpoint.trim() || '/generate';
     const cleanHealth = nextHealthEndpoint.trim() || '/health';
     updatePrefs({
       serverUrl: cleanUrl,
