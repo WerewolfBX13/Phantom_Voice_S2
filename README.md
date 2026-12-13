@@ -50,6 +50,15 @@ Fish Speech S2 supports [tag] prefix for emotions, although these might not real
 
 ---
 
+## WebUI Preview
+
+<div align="center">
+<img width="800" height="400" alt="G" src="https://github.com/WerewolfBX13/Phantom_Voice_S2/blob/4570e44610b0fc503b88a855839a75cee8ce2506/screensho0t.png" />
+</div>
+<div align="center">
+<img width="800" height="400" alt="G" src="https://github.com/WerewolfBX13/Phantom_Voice_S2/blob/4570e44610b0fc503b88a855839a75cee8ce2506/screenshots.png" />
+</div>
+
 ## License & Attribution
 
 - Inference engine: [`rodrigomatta/s2.cpp`](https://github.com/rodrigomatta/s2.cpp)
