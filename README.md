@@ -1,40 +1,36 @@
-# Phantom Voice S2
+ <div align="center"> Phantom Voice S2 </div>
 
-A Persona-styled Next.js WebUI studio, build configurator, and local audio vault for **Fish Speech S2 Pro GGUF** ([`rodrigomt/s2-pro-gguf`](https://huggingface.co/rodrigomt/s2-pro-gguf)) running on [`s2.cpp`](https://github.com/rodrigomatta/s2.cpp).
+<div align="center">
+<img width="800" height="400" alt="G" src="https://github.com/WerewolfBX13/Phantom_Voice_S2/blob/edb84f09fa4a859bcc85fef40f6f7a65b8616b2a/banner.png" />
+</div>
 
-Eliminate manual CMake flags and repetitive `./build/s2` command typing—connect to your running `s2.cpp` HTTP server, manage zero-shot voice cloning references (`-pa` / `-pt`), export `CUDA` / `Vulkan` / `CPU` setup scripts, and archive generated `.wav` takes locally on disk.
+---
 
-## Features
+A WebUI for **Fish Speech S2 Pro GGUF** local inference ([`rodrigomt/s2-pro-gguf`](https://huggingface.co/rodrigomt/s2-pro-gguf)) running on [`s2.cpp`](https://github.com/rodrigomatta/s2.cpp). It supports text-to-speech and voice cloning.
 
-- **Speech Synthesis Studio**: Switch between Standard Speaker (`-v`) and Zero-Shot Voice Clone (`-pa` / `-pt`), adjust `Temperature`, `Top-P`, and `Repetition Penalty`, and send synthesis jobs to your configured `s2.cpp` HTTP server.
-- **Synchronized CLI Mirror**: Every studio input stays live-synced to an equivalent `./build/s2` CLI command you can copy in one click.
-- **CUDA, Vulkan & CPU Build Wizard**: Pick your OS (`Linux Bash .sh` or `Windows PowerShell .ps1`), compute backend (`CUDA`, `Vulkan`, or `CPU`), and GPU VRAM tier (`< 3 GB` to `8+ GB`) to get the recommended `rodrigomt/s2-pro-gguf` quantization and export an end-to-end build + download + server launch script.
-- **Local Voice Vault (`data/voices/`)**: Upload `.wav`, `.mp3`, `.ogg`, or `.flac` clips (or record directly from your microphone) paired with verbatim transcripts (`-pt`).
-- **Generated Takes Archive (`data/outputs/`)**: Automatically saves generated `.wav` files to disk with inline playback, prompt search, mode filtering, one-click download, and settings reuse.
+---
 
-## Quick Start (Running Locally Outside AI Studio)
+## Quick Start
 
-Because `s2.exe` / `s2` runs on `127.0.0.1:8080` on your own machine, **run Phantom Voice locally** (do not use a remote cloud preview to reach `127.0.0.1`):
+1. Clone this repository or download the zip file in releases.
+2. Open CMD in Phantom S2 folder and Install npm dependencies, start the WebUI with:
 
-1. Download or clone this repository to your PC (e.g. from GitHub or AI Studio's Download / Export to GitHub option).
-2. Install dependencies and start the WebUI:
-
-```bash
+```
 npm install
 npm run dev
 ```
 
-3. Start your compiled `s2.cpp` HTTP server in another terminal (for example on Windows with CUDA):
+3. You still need to compile [s2.cpp](https://github.com/rodrigomatta/s2.cpp). Start your compiled `s2.cpp` HTTP server:
 
-```powershell
+```
 .\build\bin\Release\s2.exe --server -m .\models\s2-pro-q8_0.gguf -t .\models\tokenizer.json -c 0 -ngl 36 -P 8080 --codec-follow-backend
 ```
 
 4. Open `http://localhost:3000`, verify `http://127.0.0.1:8080` in the top **Server** dialog, and generate audio.
 
-> **Optional remote preview access**: If you want to test from the hosted AI Studio preview instead of running `npm run dev` locally, expose port `8080` with an HTTPS tunnel such as `cloudflared tunnel --url http://127.0.0.1:8080` and paste the generated `https://...trycloudflare.com` URL into the **Server** dialog.
+> **Optional remote access**: If you want to use it across your network, expose port `8080` with an HTTPS tunnel such as `cloudflared tunnel --url http://127.0.0.1:8080` and paste the generated `https://...trycloudflare.com` URL into the **Server** dialog.
 
-## `rodrigomt/s2-pro-gguf` Quantization Guide
+## Quantization Guide
 
 | File | Size | VRAM Target |
 | :--- | :--- | :--- |
@@ -47,6 +43,12 @@ npm run dev
 | `s2-pro-q2_k.gguf` | 2.4 GB | < 3 GB VRAM |
 
 All GGUF weights also require `tokenizer.json` (12 MB) from `rodrigomt/s2-pro-gguf`.
+
+---
+
+Fish Speech S2 supports [tag] prefix for emotions, although these might not really work with calm/monotonous reference audios. It is recommended to use description-based [shouting out angrily] type tags instead of single words and a high temperature/repetition penalty for better results.
+
+---
 
 ## License & Attribution
 
